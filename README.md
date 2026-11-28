@@ -1,23 +1,71 @@
-# Building and Securing a DevSecOps Pipeline for JuiceShop #
+# :shield: Building and Securing a DevSecOps Pipeline for JuiceShop #
 
-This project is completed as part of the Academic Assignment for the Module IE3142 : DevOps Security.
-It includes an automated DevSecOps CI/CD pipeline with 4 security gates (SAST/Semgrep, SCA/npm audit, Secrets/Gitleaks, Container/Trivy). 
-See `.github/workflows/devsecops.yml` for details.
+## :pushpin: Overview ##
 
-## Overview ##
-
-This project explores the development of a CI/CD workflow for web apps. Using the intentionally, vulnerable application OWASP Juice-Shop, 
-threats were identified and exploited. The code of the vulnerable app was then given fixes based on the level of criticality of impact, tested individually and finally
-combined into a complete DevSecOps pipeline.
+This repository demonstrates the design, implementation, and security improvement of a DevSecOps CI/CD pipeline built around OWASP Juice Shop (an intentionally vulnerable web application). The project simulates a full exploit-and-fix lifecycle, integrating automated security gates, secure coding practices, and secret management into a GitHub Actions workflow.
  
-## Team Members ##
+## :technologist: Team
 
 1. IT24102109 Dissanayake D.M.K.H
 2. IT24100860 Fernando S.K
 3. IT24100368 Thaveesha L.H.K
 4. IT24101240 Santhilani W.M.K
 
-## References ##
+## :toolbox: Architecture & Technology Stack
+
+The application is containerized using Docker and Docker Compose. A custom Node.js/Express middleware reverse proxy sits in front of Juice Shop to enforce security controls (SQLi filtering, XSS filtering, IDOR ownership checks, and directory restrictions).
+
+#### Security Tooling Used:
+
+- SAST: Semgrep (Static Application Security Testing)
+
+- SCA: npm audit (Software Composition Analysis)
+
+- Secret Scanning: Gitleaks
+
+- Container Scanning: Trivy
+
+- DAST: OWASP ZAP
+
+- CI/CD: GitHub Actions
+
+## :closed_lock_with_key: Secret Mangement
+
+No credentials are hardcoded in the repository. The pipeline utilizes GitHub Actions Encrypted Secrets (JWT_SECRET and DB_PASSWORD). These are dynamically injected into the pipeline environment and passed securely to the Docker container at runtime, ensuring secrets are never written to image layers or logs.
+
+## :mag: Exploit & Fix
+
+A custom middleware was built to mitigate four critical vulnerabilities identified during STRIDE threat modeling:
+
+- SQL Injection (Authentication Bypass): Intercepts POST requests to /rest/user/login and rejects SQL metacharacters (e.g., ' OR 1=1--).
+
+- Stored/Reflected XSS: Validates review submissions and search queries against XSS payload patterns (<script>, onerror=, etc.).
+
+- User Record IDOR: Decodes the JWT and enforces an ownership check (requested_id === token.data.id) unless the user has an admin role.
+
+- Basket IDOR: Rejects requests where the URL basket ID does not match the bid claim in the user's JWT.
+
+## :traffic_light: CI/CD Security Gates
+The pipeline (.github/workflows/devsecops.yml) consists of five jobs that trigger on every push. It is configured to genuinely block the build (using exit 1) if vulnerabilities are detected.
+
+| Security Gate | Tool | Purpose | Result (Initial Run) |
+| :--- | :--- | :--- | :--- |
+| **Build & Test** | Node.js | Dependency install, testing, Docker build | ✅ Success |
+| **SAST** | Semgrep | Scans source code for insecure patterns | ❌ **Blocked** (18 High findings) |
+| **SCA** | npm audit | Scans dependencies for known CVEs | ❌ **Blocked** (10 Critical findings) |
+| **Secret Scan** | Gitleaks | Scans Git history for hardcoded credentials | ✅ Success (No leaks) |
+| **Container Scan** | Trivy | Scans the Docker image for CVEs | ❌ **Blocked** (6 Critical CVEs) |
+
+## :rocket: How to Run Locally
+
+git clone https://github.com/secure-pipeline-team/secure-pipeline
+cd secure-pipeline
+docker-compose up -d
+
+- Juice Shop: http://localhost:3000
+- Middleware Proxy: http://localhost:8080
+  
+## :globe_with_meridians: References ##
 
 1.	OWASP Foundation, "OWASP Juice Shop," GitHub repository. https://github.com/juice-shop/juice-shop/ 
 
